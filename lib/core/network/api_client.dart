@@ -34,6 +34,8 @@ class ApiClient {
 
   static const String _tokenKey = 'auth_token';
   static const String _baseUrlOverride = String.fromEnvironment('API_BASE_URL');
+  static const String _productionBaseUrl =
+      'https://backend-agrowisata-jeruk-production.up.railway.app';
 
   Future<void>? _initializing;
   String? _token;
@@ -46,6 +48,10 @@ class ApiClient {
   String get baseUrl {
     if (_baseUrlOverride.isNotEmpty) {
       return _baseUrlOverride.replaceAll(RegExp(r'/+$'), '');
+    }
+
+    if (kReleaseMode) {
+      return _productionBaseUrl;
     }
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

@@ -2,7 +2,7 @@
     <!-- Diperlukan untuk menghubungi backend Agro Wisata Jeruk. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="flutter_agrowisatajeruk"
+        android:label="Agro Wisata Jeruk"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">

@@ -1,11 +1,11 @@
 {
-    "name": "flutter_agrowisatajeruk",
-    "short_name": "flutter_agrowisatajeruk",
+    "name": "Agro Wisata Petik Jeruk Selorejo",
+    "short_name": "Agro Jeruk",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#2E7D32",
+    "description": "Aplikasi Pemesanan Tiket & Panduan Agro Wisata Petik Jeruk Selorejo.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

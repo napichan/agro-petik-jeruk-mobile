@@ -1,0 +1,33 @@
+name: Build Android APK & iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA (AltStore / Sideloadly)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build iOS Release (No Codesign)
+        run: >
+          flutter build ios --release --no-codesign
+          --dart-define=API_BASE_URL=https://backend-agrowisata-jeruk-production.up.railway.app
+      - name: Package Runner.app into .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -qry AgroWisataJeruk-iOS-unsigned.ipa Payload
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgroWisataJeruk-iOS-IPA
+          path: AgroWisataJeruk-iOS-unsigned.ipa
