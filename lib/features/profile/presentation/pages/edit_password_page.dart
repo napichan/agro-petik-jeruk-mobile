@@ -39,15 +39,16 @@ class _EditPasswordPageState extends State<EditPasswordPage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              _viewModel.errorMessage ?? 'Gagal mengirim tautan reset.',
+              _viewModel.errorMessage ?? 'Gagal mengirim kode OTP.',
             ),
             behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.red.shade600,
           ),
         );
       return;
     }
 
-    // Tautan terkirim: lanjut ke halaman konfirmasi (bukan dialog/pop-up).
+    // Kode OTP terkirim: lanjut ke halaman konfirmasi pengiriman OTP.
     Navigator.pushReplacementNamed(
       context,
       '/reset-kata-sandi-berhasil',
@@ -56,14 +57,7 @@ class _EditPasswordPageState extends State<EditPasswordPage> {
   }
 
   void _contactHelp() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Pusat Bantuan segera hadir'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    Navigator.pushNamed(context, '/pusat-bantuan');
   }
 
   @override
@@ -113,8 +107,8 @@ class _EditPasswordPageState extends State<EditPasswordPage> {
         ),
         const SizedBox(height: 10),
         Text(
-          'Masukkan email yang terdaftar pada Anda. Kami akan mengirimkan '
-          'tautan untuk mengatur ulang kata sandi.',
+          'Kami akan mengirimkan kode verifikasi OTP 6 digit ke alamat email '
+          'terdaftar Anda untuk mengatur ulang kata sandi.',
           style: GoogleFonts.inter(
             fontSize: 12.5,
             color: kTextSecondary,
@@ -213,7 +207,7 @@ class _EditPasswordPageState extends State<EditPasswordPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Kirim Tautan Reset',
+                        'Kirim Kode OTP',
                         style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -232,27 +226,12 @@ class _EditPasswordPageState extends State<EditPasswordPage> {
         ),
         const SizedBox(height: 16),
         Center(
-          child: Text.rich(
-            TextSpan(
-              style: GoogleFonts.inter(
-                fontSize: 10.5,
-                color: kTextMuted,
-                height: 1.6,
-              ),
-              children: [
-                const TextSpan(
-                  text: 'Tidak menerima email? Periksa folder Spam atau '
-                      'kirim ulang dalam ',
-                ),
-                TextSpan(
-                  text: '60s',
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w700,
-                    color: kPrimaryGreen,
-                  ),
-                ),
-                const TextSpan(text: '.'),
-              ],
+          child: Text(
+            'Kode OTP berlaku 5 menit. Periksa kotak masuk atau folder Spam Anda.',
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              color: kTextMuted,
+              height: 1.6,
             ),
             textAlign: TextAlign.center,
           ),

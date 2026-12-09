@@ -12,5 +12,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
       _dataSource.getNotifications();
 
   @override
+  Future<void> markAsRead(String id) => _dataSource.markAsRead(id);
+
+  @override
   Future<void> markAllAsRead() => _dataSource.markAllAsRead();
+
+  @override
+  Future<void> deleteNotification(String id) =>
+      _dataSource.deleteNotification(id);
+
+  @override
+  Future<void> deleteAll() => _dataSource.deleteAll();
 }

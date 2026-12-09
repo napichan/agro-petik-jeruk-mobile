@@ -5,8 +5,11 @@ class ResetPassword {
 
   final ProfileRepository _repository;
 
-  /// Menyimpan kata sandi baru untuk [email].
+  /// Memverifikasi [otp] dan menyimpan kata sandi baru untuk [email].
   /// Mengembalikan `true` bila kata sandi berhasil diperbarui.
-  Future<bool> call({required String email, required String newPassword}) =>
-      _repository.resetPassword(email, newPassword);
+  Future<bool> call({
+    required String email,
+    required String newPassword,
+    String otp = '',
+  }) => _repository.resetPassword(email, newPassword, otp: otp);
 }

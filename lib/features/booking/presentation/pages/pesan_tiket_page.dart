@@ -1,26 +1,31 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_agrowisatajeruk/core/network/api_client.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_colors.dart';
+import 'package:flutter_agrowisatajeruk/features/auth/data/datasources/auth_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconify_flutter/iconify_flutter.dart';
 import 'package:iconify_flutter/icons/mdi.dart';
 
+import '../../data/datasources/booking_service.dart';
+import '../../domain/entities/booking.dart';
+
 
 
 class PesanTiketPage extends StatefulWidget {
-  const PesanTiketPage({super.key});
+  const PesanTiketPage({super.key, this.initialPackageId});
+
+  final int? initialPackageId;
 
   @override
   State<PesanTiketPage> createState() => _PesanTiketPageState();
 }
 
 class _PesanTiketPageState extends State<PesanTiketPage> {
-  
-  static const List<({String nama, int harga, String satuan})> _jenisList = [
-    (nama: 'Petik Jeruk Langsung', harga: 20000, satuan: 'orang'),
-    (nama: 'Edukasi Wisata', harga: 35000, satuan: 'orang'),
-    (nama: 'Wawancara Petani', harga: 50000, satuan: 'sesi'),
-    (nama: 'Penelitian Lapangan', harga: 200000, satuan: 'pkt'),
-  ];
+  // Paket aktif dari backend (harga resmi, bukan hardcode).
+  List<PackageOption> _paket = const [];
+  bool _memuatPaket = true;
+  String? _errorPaket;
+  bool _membuatBooking = false;
 
   // ---- Sesi waktu kunjungan ----
   static const List<({String label, String jam})> _sesiList = [
@@ -46,22 +51,68 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
     'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
 
-  // Tahun yang bisa dipilih pada kalender.
-  static const List<int> _tahunList = [2026, 2027];
+  // Tahun yang bisa dipilih pada kalender (dinamis mengikuti tahun berjalan).
+  static final List<int> _tahunList = [
+    DateTime.now().year,
+    DateTime.now().year + 1,
+  ];
 
   // ---- State form ----
   int _jenisDipilih = 0;
   int _sesiDipilih = 0;
   DateTime? _tanggal;
-  DateTime _bulanTampil = DateTime(2026, 9);
+  DateTime _bulanTampil = DateTime.now();
   bool _kalenderTerbuka = true;
-  int _dewasa = 2;
-  int _anak = 0;
+  int _jumlahPengunjung = 1;
   final TextEditingController _namaCtrl = TextEditingController();
   final TextEditingController _hpCtrl = TextEditingController();
 
   // Kunci Form untuk memanggil validate() di tombol "Lanjut Bayar".
   final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+
+    final user = AuthService.instance.currentUser;
+    if (user != null) {
+      _namaCtrl.text = user.fullName;
+      _hpCtrl.text = user.phone;
+    }
+
+    _muatPaket();
+  }
+
+  Future<void> _muatPaket() async {
+    try {
+      final paket = await BookingService.instance.getPackages();
+      if (!mounted) return;
+      setState(() {
+        _paket = paket;
+        if (widget.initialPackageId != null) {
+          final matched = paket.indexWhere(
+            (item) => item.id == widget.initialPackageId,
+          );
+          _jenisDipilih = matched >= 0 ? matched : 0;
+        } else if (_jenisDipilih >= _paket.length) {
+          _jenisDipilih = 0;
+        }
+        _memuatPaket = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorPaket = error.message;
+        _memuatPaket = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorPaket = 'Tidak ada koneksi internet. Periksa jaringan lalu muat ulang.';
+        _memuatPaket = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -91,10 +142,16 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
     return null;
   }
 
+  PackageOption? get _paketDipilih {
+    if (_paket.isEmpty || _jenisDipilih >= _paket.length) return null;
+    return _paket[_jenisDipilih];
+  }
+
   // ---- Total & format ----
   int get _total {
-    final jenis = _jenisList[_jenisDipilih];
-    return jenis.satuan == 'orang' ? jenis.harga * _dewasa : jenis.harga;
+    final jenis = _paketDipilih;
+    if (jenis == null) return 0;
+    return jenis.perPerson ? jenis.price * _jumlahPengunjung : jenis.price;
   }
 
   String _rupiah(int n) {
@@ -260,9 +317,24 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
 
   // --- 1. JENIS KUNJUNGAN (pilihan radio) ---
   Widget _buildJenisKunjungan() {
+    if (_memuatPaket) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_errorPaket != null) {
+      return _buildStatusPaket(_errorPaket!, bisaUlang: true);
+    }
+
+    if (_paket.isEmpty) {
+      return _buildStatusPaket('Belum ada paket wisata yang aktif.');
+    }
+
     return Column(
-      children: List.generate(_jenisList.length, (i) {
-        final jenis = _jenisList[i];
+      children: List.generate(_paket.length, (i) {
+        final jenis = _paket[i];
         final terpilih = i == _jenisDipilih;
         return InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -290,7 +362,7 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    jenis.nama,
+                    jenis.name,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
@@ -300,7 +372,7 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
                 ),
                 Text.rich(
                   TextSpan(
-                    text: _rupiah(jenis.harga),
+                    text: _rupiah(jenis.price),
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -308,7 +380,7 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
                     ),
                     children: [
                       TextSpan(
-                        text: ' /${jenis.satuan}',
+                        text: ' /${jenis.unit}',
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w400,
@@ -323,6 +395,43 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildStatusPaket(String pesan, {bool bisaUlang = false}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          Text(
+            pesan,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          if (bisaUlang) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _memuatPaket = true;
+                  _errorPaket = null;
+                });
+                _muatPaket();
+              },
+              child: const Text('Muat Ulang'),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -533,8 +642,11 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
   }
 
   Widget _navBulan(IconData icon, int delta) {
+    final now = DateTime.now();
+    final minBulan = DateTime(now.year, now.month);
     final berikut = DateTime(_bulanTampil.year, _bulanTampil.month + delta);
-    final aktif = berikut.year >= _tahunList.first &&
+    final aktif = !berikut.isBefore(minBulan) &&
+        berikut.year >= _tahunList.first &&
         berikut.year <= _tahunList.last;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
@@ -552,6 +664,8 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
 
   /// Baris-baris tanggal untuk bulan yang sedang ditampilkan.
   List<Widget> _barisTanggal() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final pertama = DateTime(_bulanTampil.year, _bulanTampil.month, 1);
     final jumlahHari = DateTime(
       _bulanTampil.year,
@@ -577,6 +691,7 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
         }
 
         final date = DateTime(_bulanTampil.year, _bulanTampil.month, tanggal);
+        final isPast = date.isBefore(today);
         final terpilih = _tanggal != null &&
             _tanggal!.year == date.year &&
             _tanggal!.month == date.month &&
@@ -586,10 +701,12 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
           Expanded(
             child: Center(
               child: GestureDetector(
-                onTap: () => setState(() {
-                  _tanggal = date;
-                  _bulanTampil = DateTime(date.year, date.month);
-                }),
+                onTap: isPast
+                    ? null
+                    : () => setState(() {
+                          _tanggal = date;
+                          _bulanTampil = DateTime(date.year, date.month);
+                        }),
                 child: Container(
                   width: 32,
                   height: 32,
@@ -606,7 +723,11 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
                       fontSize: 11.5,
                       fontWeight:
                           terpilih ? FontWeight.w700 : FontWeight.w500,
-                      color: terpilih ? Colors.white : Colors.black87,
+                      color: terpilih
+                          ? Colors.white
+                          : isPast
+                              ? Colors.grey.shade300
+                              : Colors.black87,
                     ),
                   ),
                 ),
@@ -670,7 +791,30 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
 
   // --- 4. JUMLAH PENGUNJUNG (stepper interaktif) ---
   Widget _buildJumlahPengunjung() {
-    final jenis = _jenisList[_jenisDipilih];
+    final jenis = _paketDipilih;
+
+    if (jenis == null) return const SizedBox.shrink();
+
+    if (!jenis.perPerson) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Text(
+          'Paket ini dihitung per ${jenis.unit}, jadi jumlah peserta '
+          'tidak memengaruhi harga.',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+            height: 1.5,
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
@@ -687,17 +831,10 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
       child: Column(
         children: [
           _barisPengunjung(
-            nama: 'Dewasa',
-            keterangan: '${_rupiah(jenis.harga)} / ${jenis.satuan}',
-            jumlah: _dewasa,
-            onChanged: (v) => setState(() => _dewasa = v),
-          ),
-          Divider(height: 1, color: Colors.grey.shade200),
-          _barisPengunjung(
-            nama: 'Anak-anak',
-            keterangan: '< 3 tahun gratis',
-            jumlah: _anak,
-            onChanged: (v) => setState(() => _anak = v),
+            nama: 'Tiket Pengunjung',
+            keterangan: '${_rupiah(jenis.price)} / ${jenis.unit} (berlaku untuk semua usia)',
+            jumlah: _jumlahPengunjung,
+            onChanged: (v) => setState(() => _jumlahPengunjung = v),
           ),
         ],
       ),
@@ -743,14 +880,14 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
     );
   }
 
-  /// Stepper [- jumlah +]: minus putih, plus hijau.
+  /// Stepper [- jumlah +]: minus putih, plus hijau (minimal 1, maksimal 100).
   Widget _stepper(int jumlah, ValueChanged<int> onChanged) {
     return Row(
       children: [
         _tombolStepper(
           ikon: Icons.remove,
-          aktif: jumlah > 0,
-          onTap: jumlah > 0 ? () => onChanged(jumlah - 1) : null,
+          aktif: jumlah > 1,
+          onTap: jumlah > 1 ? () => onChanged(jumlah - 1) : null,
         ),
         SizedBox(
           width: 32,
@@ -766,9 +903,9 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
         ),
         _tombolStepper(
           ikon: Icons.add,
-          aktif: true,
+          aktif: jumlah < 100,
           hijau: true,
-          onTap: () => onChanged(jumlah + 1),
+          onTap: jumlah < 100 ? () => onChanged(jumlah + 1) : null,
         ),
       ],
     );
@@ -894,12 +1031,12 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
 
   // --- BOTTOM BAR: TOTAL BAYAR + LANJUT BAYAR ---
   Widget _buildBottomBar() {
-    final jenis = _jenisList[_jenisDipilih];
-    final perOrang = jenis.satuan == 'orang';
-    final pengunjung = _dewasa + _anak;
+    final jenis = _paketDipilih;
+    final perOrang = jenis?.perPerson ?? true;
+    final pengunjung = perOrang ? _jumlahPengunjung : 1;
     final detail = perOrang
-        ? '$_dewasa Dewasa${_anak > 0 ? ' + $_anak Anak-anak' : ''}'
-        : '1 ${jenis.satuan}';
+        ? '$_jumlahPengunjung ${jenis?.unit ?? 'orang'}'
+        : '1 ${jenis?.unit ?? 'paket'}';
 
     return Container(
       decoration: BoxDecoration(
@@ -964,7 +1101,7 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: _lanjutBayar,
+                onPressed: _membuatBooking ? null : _lanjutBayar,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -991,16 +1128,56 @@ class _PesanTiketPageState extends State<PesanTiketPage> {
   ///
   /// - Jumlah pengunjung (bukan field teks) dicek manual -> SnackBar.
   /// - Nama & No. HP divalidasi lewat Form (`validator` di TextFormField).
-  void _lanjutBayar() {
-    final jenis = _jenisList[_jenisDipilih];
-    if (jenis.satuan == 'orang' && _dewasa == 0) {
-      _tampilkanPesan('Minimal 1 pengunjung dewasa');
+  Future<void> _lanjutBayar() async {
+    if (_membuatBooking) return;
+
+    final jenis = _paketDipilih;
+    if (jenis == null) {
+      _tampilkanPesan('Paket wisata belum tersedia');
       return;
     }
+
+    if (!AuthService.instance.isLoggedIn) {
+      _tampilkanPesan('Silakan masuk dulu untuk memesan tiket');
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
+    if (_tanggal == null) {
+      _tampilkanPesan('Pilih tanggal kunjungan dulu');
+      return;
+    }
+
+    if (jenis.perPerson && _jumlahPengunjung < 1) {
+      _tampilkanPesan('Minimal 1 pengunjung');
+      return;
+    }
+
     // Menjalankan semua validator; pesan error tampil di bawah tiap field.
     if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pushNamed(context, '/pembayaran');
+    setState(() => _membuatBooking = true);
+
+    try {
+      // Booking dibuat di server supaya harga & kode resmi berasal dari sana.
+      final booking = await BookingService.instance.createBooking(
+        packageId: jenis.id,
+        visitDate: _tanggal!,
+        session: _sesiList[_sesiDipilih].jam,
+        adultCount: jenis.perPerson ? _jumlahPengunjung : 1,
+        childCount: 0,
+        contactName: _namaCtrl.text,
+        contactPhone: _hpCtrl.text,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pushNamed(context, '/pembayaran', arguments: booking);
+    } on ApiException catch (error) {
+      _tampilkanPesan(error.message);
+    } finally {
+      if (mounted) setState(() => _membuatBooking = false);
+    }
   }
 
   void _tampilkanPesan(String pesan) {

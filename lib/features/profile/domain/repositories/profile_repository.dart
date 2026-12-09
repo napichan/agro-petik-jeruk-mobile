@@ -8,13 +8,17 @@ abstract class ProfileRepository {
   /// Menyimpan perubahan profil dan mengembalikan profil terbaru.
   Future<UserProfile> updateProfile(ProfileUpdate update);
 
-  /// Mensimulasikan pengiriman tautan reset kata sandi ke [email].
+  /// Mengirim kode OTP reset kata sandi ke [email].
   /// Mengembalikan `true` bila pengiriman berhasil.
   Future<bool> requestPasswordReset(String email);
 
-  /// Menyimpan kata sandi baru untuk [email] setelah tautan reset dibuka.
+  /// Memverifikasi [otp] dan menyimpan kata sandi baru untuk [email].
   /// Mengembalikan `true` bila kata sandi berhasil diperbarui.
-  Future<bool> resetPassword(String email, String newPassword);
+  Future<bool> resetPassword(
+    String email,
+    String newPassword, {
+    String otp = '',
+  });
 
   /// Kontak pengelola dan daftar FAQ untuk halaman Pusat Bantuan.
   Future<HelpCenter> getHelpCenter();

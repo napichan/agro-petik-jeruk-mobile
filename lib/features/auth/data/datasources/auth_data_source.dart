@@ -9,6 +9,15 @@ abstract class AuthDataSource {
     required String password,
   });
 
+  Future<RegisterResult> verifyRegisterOtp({
+    required String email,
+    required String otp,
+  });
+
+  Future<RegisterResult> resendRegisterOtp({
+    required String email,
+  });
+
   Account? get currentUser;
 
   /// Mengakhiri sesi pengguna yang sedang aktif.

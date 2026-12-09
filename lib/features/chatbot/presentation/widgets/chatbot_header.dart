@@ -58,7 +58,7 @@ class ChatbotHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
                 const SizedBox(height: AppSizes.chatHeaderSpacing),
                 Text(
-                  'Asisten Kebun Solorejo',
+                  'Asisten Kebun Selorejo',
                   style: AppTextStyles.chatSubtitle,
                 ),
               ],

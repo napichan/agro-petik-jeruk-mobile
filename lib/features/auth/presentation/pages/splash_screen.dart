@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../data/datasources/auth_service.dart';
+import 'login_page.dart';
 import 'register_page.dart';
 
 /// Warna-warna utama yang dipakai di splash screen.
@@ -26,6 +30,11 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Pulihkan sesi bila pengguna sebelumnya sudah masuk, lalu langsung ke Beranda.
+    _restoreAndRedirect();
+    unawaited(AuthService.instance.warmUpGoogleSignIn());
+
     // Status bar transparan dengan ikon gelap, sesuai desain berlatar putih.
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -36,10 +45,32 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
+  Future<void> _restoreAndRedirect() async {
+    final account = await AuthService.instance.restoreSession();
+    if (!mounted || account == null) return;
+
+    Navigator.of(context).pushNamedAndRemoveUntil('/beranda', (route) => false);
+  }
+
   void _onMulai() {
+    if (AuthService.instance.isLoggedIn) {
+      Navigator.of(context).pushReplacementNamed('/beranda');
+      return;
+    }
+
     // Arahkan ke halaman pendaftaran akun.
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const RegisterPage()));
+  }
+
+  void _onLogin() {
+    if (AuthService.instance.isLoggedIn) {
+      Navigator.of(context).pushReplacementNamed('/beranda');
+      return;
+    }
+
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const LoginPage()));
   }
 
   @override
@@ -141,6 +172,33 @@ class _SplashScreenState extends State<SplashScreen> {
                           _PrimaryButton(
                             label: 'Mulai Petualangan',
                             onTap: _onMulai,
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Tombol Login untuk pengguna yang sudah punya akun.
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton(
+                              onPressed: _onLogin,
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: _kOrange.withValues(alpha: 0.45),
+                                  width: 1.3,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                backgroundColor: Colors.white,
+                              ),
+                              child: Text(
+                                'Sudah Punya Akun? Masuk',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _kOrange,
+                                ),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 14),
 

@@ -123,7 +123,7 @@ class ChatbotMockDataSource implements ChatbotDataSource {
       sender: ChatSender.bot,
       type: ChatMessageType.text,
       text:
-          'Halo $userName! 🍊 Selamat datang di Kebun Agro Wisata Solorejo. '
+          'Halo $userName! 🍊 Selamat datang di Kebun Agro Wisata Selorejo. '
           'Saya asisten pintar kebun yang siap membantu info varietas jeruk, '
           'panduan musim petik terbaik, hingga cek tiket & rute kebun.',
       sentAt: DateTime.now(),
@@ -216,7 +216,7 @@ class ChatbotMockDataSource implements ChatbotDataSource {
     }
     if (has(const ['jam', 'buka', 'operasional'])) {
       return _textReply(
-        'Kebun Agro Wisata Solorejo buka setiap hari pukul 08.00–16.00 WIB. '
+        'Kebun Agro Wisata Selorejo buka setiap hari pukul 08.00–16.00 WIB. '
         'Waktu terbaik datang adalah pagi hari agar tidak terlalu panas. '
         'Sampai jumpa di kebun! 🌿',
         const [

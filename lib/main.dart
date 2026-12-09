@@ -5,6 +5,7 @@ import 'features/auth/presentation/pages/splash_screen.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/auth/presentation/pages/register_page.dart';
 import 'features/auth/presentation/pages/verifikasi_page.dart';
+import 'features/auth/presentation/pages/legal_document_page.dart';
 import 'features/home/presentation/pages/beranda_page.dart';
 import 'features/booking/presentation/pages/pesan_tiket_page.dart';
 import 'features/booking/presentation/pages/detail_tiket_page.dart';
@@ -27,6 +28,8 @@ import 'features/education/presentation/pages/edukasi_page.dart';
 import 'features/education/presentation/pages/wawancara_page.dart';
 import 'features/education/presentation/pages/penelitian_page.dart';
 import 'features/chatbot/presentation/pages/chatbot_page.dart';
+import 'features/booking/domain/entities/booking.dart';
+import 'features/tickets/domain/entities/ticket.dart';
 
 void main() {
   runApp(const MyApp());
@@ -54,11 +57,35 @@ class MyApp extends StatelessWidget {
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterPage(),
         '/verifikasi': (context) => const VerifikasiPage(),
+        '/syarat-ketentuan': (context) =>
+            const LegalDocumentPage(type: LegalDocumentType.terms),
+        '/kebijakan-privasi': (context) =>
+            const LegalDocumentPage(type: LegalDocumentType.privacy),
         '/beranda': (context) => const BerandaPage(),
-        '/pesan-tiket': (context) => const PesanTiketPage(),
-        '/detail-tiket': (context) => const DetailTiketPage(),
-        '/pembayaran': (context) => const PembayaranPage(),
-        '/pembayaran-berhasil': (context) => const PembayaranBerhasilPage(),
+        '/pesan-tiket': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return PesanTiketPage(
+            initialPackageId: args is int ? args : null,
+          );
+        },
+        '/detail-tiket': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return args is Ticket
+              ? DetailTiketPage(ticket: args)
+              : const TiketPage();
+        },
+        '/pembayaran': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return args is Booking
+              ? PembayaranPage(booking: args)
+              : const PesanTiketPage();
+        },
+        '/pembayaran-berhasil': (context) {
+          final args = ModalRoute.of(context)?.settings.arguments;
+          return args is Booking
+              ? PembayaranBerhasilPage(booking: args)
+              : const TiketPage();
+        },
         '/tiket': (context) => const TiketPage(),
         '/riwayat': (context) => const RiwayatPage(),
         '/notifikasi': (context) => const NotifikasiPage(),

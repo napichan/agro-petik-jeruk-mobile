@@ -3,11 +3,34 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconify_flutter/iconify_flutter.dart';
 import 'package:iconify_flutter/icons/mdi.dart';
 
+import '../../../booking/domain/entities/booking.dart';
+
 class PembayaranBerhasilPage extends StatelessWidget {
-  const PembayaranBerhasilPage({super.key});
+  const PembayaranBerhasilPage({super.key, required this.booking});
+
+  final Booking booking;
 
   final Color primaryGreen = const Color(0xFF006D44);
   final Color bgColor = const Color(0xFFF1F1F1);
+
+  static const List<String> _bulanPendek = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+
+  String _formatTanggal(DateTime d) =>
+      '${d.day} ${_bulanPendek[d.month - 1]} ${d.year}';
+
+  String _rupiah(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      buf.write(s[i]);
+      final sisa = s.length - i - 1;
+      if (sisa > 0 && sisa % 3 == 0) buf.write('.');
+    }
+    return 'Rp $buf';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,19 +56,22 @@ class PembayaranBerhasilPage extends StatelessWidget {
                     child: const Icon(Icons.check, color: Colors.white, size: 30),
                   ),
                   const SizedBox(height: 16),
-                  Text("Pembayaran Berhasil!", style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C))),
+                  Text("Bukti Pembayaran Terkirim!", style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C))),
                   const SizedBox(height: 8),
-                  Text("Minggu, 20 Sep 2026 • 08:35 WIB", style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600)),
+                  Text("Menunggu verifikasi admin kebun", style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text("Rp 40.000", style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.bold, color: primaryGreen)),
+                      Text(_rupiah(booking.totalAmount), style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.bold, color: primaryGreen)),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(color: Colors.tealAccent.shade400.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
-                        child: Text("LUNAS", style: GoogleFonts.inter(color: Colors.teal.shade700, fontSize: 10, fontWeight: FontWeight.bold)),
+                        child: Text(
+                          booking.isPaid ? "LUNAS" : "DIPROSES",
+                          style: GoogleFonts.inter(color: Colors.teal.shade700, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       )
                     ],
                   ),
@@ -60,7 +86,7 @@ class PembayaranBerhasilPage extends StatelessWidget {
                         children: [
                           Text("KODE PEMESANAN", style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
                           const SizedBox(height: 4),
-                          Text("#SLR-20260920-804", style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text(booking.bookingCode, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       OutlinedButton.icon(
@@ -77,10 +103,20 @@ class PembayaranBerhasilPage extends StatelessWidget {
                   const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
                   
                   // Detail Information
-                  _buildDetailRow("Paket", "Petik Jeruk Langsung", isBoldValue: true),
-                  _buildDetailRow("Peserta", "2 Orang Dewasa"),
-                  _buildDetailRow("Tanggal", "20 Sep 2026 (08.00)"),
-                  _buildDetailRow("Metode", "Transfer BRI", iconData: Mdi.bank_outline),
+                  _buildDetailRow("Paket", booking.packageName, isBoldValue: true),
+                  _buildDetailRow(
+                    "Peserta",
+                    "${booking.adultCount} Dewasa${booking.childCount > 0 ? ' + ${booking.childCount} Anak' : ''}",
+                  ),
+                  _buildDetailRow(
+                    "Tanggal",
+                    "${_formatTanggal(booking.visitDate)} (${booking.session})",
+                  ),
+                  _buildDetailRow(
+                    "Metode",
+                    booking.payment?.method ?? "Transfer Bank BRI",
+                    iconData: Mdi.bank_outline,
+                  ),
                   
                   const SizedBox(height: 32),
                   SizedBox(
@@ -92,7 +128,7 @@ class PembayaranBerhasilPage extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                       ),
                       onPressed: () =>
-                          Navigator.pushNamed(context, '/detail-tiket'),
+                          Navigator.pushNamed(context, '/tiket'),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

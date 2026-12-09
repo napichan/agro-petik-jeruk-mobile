@@ -44,6 +44,31 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _signOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar Akun?'),
+        content: const Text(
+          'Apakah Anda yakin ingin keluar dari akun ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.red.shade600,
+            ),
+            child: const Text('Ya, Keluar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
     final success = await _viewModel.signOut();
     if (!mounted) return;
 
@@ -124,6 +149,8 @@ class _ProfilePageState extends State<ProfilePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildIdentityCard(),
+            const SizedBox(height: 14),
+            _buildStatsRow(),
             const SizedBox(height: 24),
             Text(
               'MENU AKUN',
@@ -180,6 +207,63 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ],
       ),
+    );
+  }
+
+  // ── Statistik akun (dari backend) ───────────────────────────────────────
+
+  Widget _buildStatsRow() {
+    final stats = _profile.stats;
+    if (stats.isEmpty) return const SizedBox.shrink();
+
+    return Row(
+      children: [
+        for (int i = 0; i < stats.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              decoration: BoxDecoration(
+                color: stats[i].isHighlighted
+                    ? kPrimaryGreen.withValues(alpha: 0.08)
+                    : kSurfaceColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: stats[i].isHighlighted
+                      ? kPrimaryGreen.withValues(alpha: 0.25)
+                      : kBorderColor,
+                ),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    stats[i].value,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: stats[i].isHighlighted
+                          ? kPrimaryGreen
+                          : kTextPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    stats[i].label,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      color: kTextMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

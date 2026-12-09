@@ -4,10 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:iconify_flutter/iconify_flutter.dart';
 import 'package:iconify_flutter/icons/mdi.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_selector/file_selector.dart';
+
+import '../../../../core/network/api_client.dart';
+import '../../../booking/data/datasources/booking_service.dart';
+import '../../../booking/domain/entities/booking.dart';
 
 class PembayaranPage extends StatefulWidget {
-  const PembayaranPage({super.key});
+  const PembayaranPage({super.key, required this.booking});
+
+  /// Booking yang baru dibuat di halaman Pesan Tiket.
+  final Booking booking;
 
   @override
   State<PembayaranPage> createState() => _PembayaranPageState();
@@ -20,10 +27,52 @@ class _PembayaranPageState extends State<PembayaranPage> {
 
   int _selectedPayment = 0; // 0: BRI, 1: QRIS, 2: Tunai
 
-  // Bukti transfer yang dipilih dari galeri.
+  static const List<({String code, String label})> _metode = [
+    (code: 'transfer', label: 'Transfer Bank BRI'),
+    (code: 'qris', label: 'QRIS'),
+    (code: 'tunai', label: 'Bayar Tunai di Loket'),
+  ];
+
+  // Bukti transfer yang dipilih lewat file explorer perangkat.
   Uint8List? _buktiTransfer;
   String? _buktiNama;
   bool _memilihBukti = false;
+  bool _mengirim = false;
+
+  // Jenis file yang diterima untuk bukti transfer.
+  static const XTypeGroup _buktiTypeGroup = XTypeGroup(
+    label: 'Gambar',
+    extensions: <String>['jpg', 'jpeg', 'png', 'webp'],
+    mimeTypes: <String>['image/jpeg', 'image/png', 'image/webp'],
+    uniformTypeIdentifiers: <String>[
+      'public.jpeg',
+      'public.png',
+      'org.webmproject.webp',
+    ],
+  );
+
+  Booking get _booking => widget.booking;
+
+  int get _total => _booking.totalAmount;
+
+  String _rupiah(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      buf.write(s[i]);
+      final sisa = s.length - i - 1;
+      if (sisa > 0 && sisa % 3 == 0) buf.write('.');
+    }
+    return 'Rp $buf';
+  }
+
+  static const List<String> _bulanPendek = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+
+  String _formatTanggal(DateTime d) =>
+      '${d.day} ${_bulanPendek[d.month - 1]} ${d.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -72,14 +121,27 @@ class _PembayaranPageState extends State<PembayaranPage> {
             // Metode Pembayaran
             Text("Metode Pembayaran", style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C))),
             const SizedBox(height: 16),
-            _buildPaymentOption(0, "Transfer Bank BRI", isExpanded: true),
-            const SizedBox(height: 12),
-            _buildPaymentOption(1, "QRIS"),
-            const SizedBox(height: 12),
-            _buildPaymentOption(2, "Bayar Tunai di Loket"),
-            if (_selectedPayment == 0) ...[
+            for (int i = 0; i < _metode.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _buildPaymentOption(i, _metode[i].label, isExpanded: i == 0),
+            ],
+            if (_selectedPayment == 1) ...[
+              const SizedBox(height: 20),
+              Center(
+                child: Image.asset(
+                  'assets/images/qris.jpg',
+                  width: 240,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
+            if (_selectedPayment == 0 || _selectedPayment == 1) ...[
               const SizedBox(height: 24),
-              _buildBuktiTransfer(),
+              _buildBuktiTransfer(
+                label: _selectedPayment == 1
+                    ? 'Bukti Pembayaran QRIS'
+                    : 'Bukti Transfer',
+              ),
             ],
             const SizedBox(height: 40),
           ],
@@ -101,18 +163,27 @@ class _PembayaranPageState extends State<PembayaranPage> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Iconify(Mdi.ticket_confirmation_outline, color: primaryGreen, size: 20),
-                  const SizedBox(width: 8),
-                  Text("Petik Jeruk Langsung", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-                ],
+            children: [                Expanded(
+                child: Row(
+                  children: [
+                    Iconify(Mdi.ticket_confirmation_outline, color: primaryGreen, size: 20),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _booking.packageName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: primaryGreen.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                child: Text("2 Orang", style: GoogleFonts.inter(color: primaryGreen, fontSize: 12, fontWeight: FontWeight.w600)),
+                child: Text("${_booking.visitorCount} Orang", style: GoogleFonts.inter(color: primaryGreen, fontSize: 12, fontWeight: FontWeight.w600)),
               )
             ],
           ),
@@ -125,7 +196,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                 children: [
                   Text("Jadwal", style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 11)),
                   const SizedBox(height: 4),
-                  Text("Minggu, 20 Sep 2026 •\nPagi", style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
+                  Text("${_formatTanggal(_booking.visitDate)} •\n${_booking.session}", style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
                 ],
               ),
               Column(
@@ -133,7 +204,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                 children: [
                   Text("Pemesan", style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 11)),
                   const SizedBox(height: 4),
-                  Text("Joe Malone", style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
+                  Text(_booking.contactName ?? '-', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
                 ],
               )
             ],
@@ -158,11 +229,17 @@ class _PembayaranPageState extends State<PembayaranPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text("Rincian Biaya", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-              Text("#SLR-20260920", style: GoogleFonts.inter(color: Colors.grey.shade500, fontSize: 12)),
+              Text(_booking.bookingCode, style: GoogleFonts.inter(color: Colors.grey.shade500, fontSize: 11)),
             ],
           ),
           const SizedBox(height: 16),
-          _detailRow("Tiket Masuk (2x)", "Rp 40.000", isBoldText: true),
+          _detailRow(
+            _booking.childCount > 0
+                ? "Tiket Masuk (${_booking.adultCount}x dewasa, anak gratis)"
+                : "Tiket Masuk (${_booking.adultCount}x)",
+            _rupiah(_booking.totalAmount),
+            isBoldText: true,
+          ),
           const SizedBox(height: 8),
           _detailRow("Biaya Layanan", "Rp 0", valueColor: primaryGreen),
           const Padding(
@@ -173,7 +250,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text("Total Tagihan", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-              Text("Rp 40.000", style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(_rupiah(_booking.totalAmount), style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
             ],
           )
         ],
@@ -271,15 +348,15 @@ class _PembayaranPageState extends State<PembayaranPage> {
     );
   }
 
-  // --- Bukti transfer (unggah gambar) ---
-  Widget _buildBuktiTransfer() {
+  // --- Bukti pembayaran (unggah gambar) ---
+  Widget _buildBuktiTransfer({String label = 'Bukti Transfer'}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text("Bukti Transfer", style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C))),
+            Text(label, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C))),
             Text("JPG / PNG", style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade500)),
           ],
         ),
@@ -314,7 +391,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                         : Icon(Icons.description_outlined, size: 18, color: primaryGreen),
                     const SizedBox(width: 8),
                     Text(
-                      _memilihBukti ? "Membuka galeri..." : "Ketuk untuk unggah bukti transfer",
+                      _memilihBukti ? "Membuka file..." : "Ketuk untuk unggah bukti pembayaran",
                       style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: primaryGreen),
                     ),
                   ],
@@ -376,9 +453,8 @@ class _PembayaranPageState extends State<PembayaranPage> {
     if (_memilihBukti) return;
     setState(() => _memilihBukti = true);
     try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
+      final picked = await openFile(
+        acceptedTypeGroups: const [_buktiTypeGroup],
       );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
@@ -418,30 +494,101 @@ class _PembayaranPageState extends State<PembayaranPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text("TOTAL BAYAR", style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54)),
-                Text("Rp 40.000", style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
-                Text("2 Pengunjung (2 Dewasa)", style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500)),
+                Text(_rupiah(_total), style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
+                Text(
+                  "${_booking.visitorCount} Pengunjung (${_booking.adultCount} Dewasa${_booking.childCount > 0 ? ' + ${_booking.childCount} Anak' : ''})",
+                  style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500),
+                ),
               ],
             ),
             ElevatedButton(
-              // Navigasi ke halaman pembayaran berhasil.
-              onPressed: () => Navigator.pushNamed(context, '/pembayaran-berhasil'), 
+              onPressed: _mengirim ? null : _bayar,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryGreen,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
               ),
-              child: Row(
-                children: [
-                  Text("Bayar", style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-                ],
-              ),
+              child: _mengirim
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        Text("Bayar", style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                      ],
+                    ),
             )
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _bayar() async {
+    if (_mengirim) return;
+
+    final metode = _metode[_selectedPayment];
+    final butuhBukti = metode.code == 'transfer' || metode.code == 'qris';
+
+    if (butuhBukti && _buktiTransfer == null) {
+      _tampilkanPesan(
+        metode.code == 'qris'
+            ? 'Unggah bukti pembayaran QRIS dulu'
+            : 'Unggah bukti transfer dulu',
+      );
+      return;
+    }
+
+    setState(() => _mengirim = true);
+
+    try {
+      var hasil = _booking;
+
+      if (butuhBukti) {
+        hasil = await BookingService.instance.uploadPaymentProof(
+          bookingId: _booking.id,
+          bytes: _buktiTransfer!,
+          filename: _buktiNama ?? 'bukti-pembayaran.jpg',
+          paymentMethod: metode.code,
+        );
+      } else {
+        // Tunai di loket tidak punya bukti transfer; simpan pilihan metodenya.
+        hasil = await BookingService.instance.setPaymentMethod(
+          bookingId: _booking.id,
+          paymentMethod: metode.code,
+        );
+      }
+
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(
+        context,
+        '/pembayaran-berhasil',
+        arguments: hasil,
+      );
+    } on ApiException catch (error) {
+      _tampilkanPesan(error.message);
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  void _tampilkanPesan(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(pesan),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 }
 

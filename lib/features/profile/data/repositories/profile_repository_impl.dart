@@ -21,8 +21,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
       _dataSource.requestPasswordReset(email);
 
   @override
-  Future<bool> resetPassword(String email, String newPassword) =>
-      _dataSource.resetPassword(email, newPassword);
+  Future<bool> resetPassword(
+    String email,
+    String newPassword, {
+    String otp = '',
+  }) => _dataSource.resetPassword(email, newPassword, otp: otp);
 
   @override
   Future<HelpCenter> getHelpCenter() => _dataSource.getHelpCenter();

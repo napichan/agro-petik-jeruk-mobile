@@ -66,6 +66,7 @@ class _FakeProfileRepository implements ProfileRepository {
   ProfileUpdate? lastUpdate;
   String? lastResetEmail;
   String? lastResetPasswordEmail;
+  String? lastResetOtp;
   String? lastNewPassword;
   bool helpCenterShouldFail = false;
 
@@ -95,8 +96,13 @@ class _FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<bool> resetPassword(String email, String newPassword) async {
+  Future<bool> resetPassword(
+    String email,
+    String newPassword, {
+    String otp = '',
+  }) async {
     lastResetPasswordEmail = email;
+    lastResetOtp = otp;
     lastNewPassword = newPassword;
     return resetPasswordResult;
   }
@@ -251,7 +257,18 @@ void main() {
 
     tearDown(() => viewModel.dispose());
 
+    test('save menolak kode OTP tidak valid', () async {
+      viewModel.otpController.text = '123';
+      viewModel.passwordController.text = 'jeruk12345';
+      viewModel.confirmationController.text = 'jeruk12345';
+
+      expect(await viewModel.save(), isFalse);
+      expect(viewModel.errorMessage, contains('6 digit'));
+      expect(repository.lastNewPassword, isNull);
+    });
+
     test('save menolak kata sandi tidak valid', () async {
+      viewModel.otpController.text = '123456';
       viewModel.passwordController.text = 'pendek';
       viewModel.confirmationController.text = 'pendek';
 
@@ -261,6 +278,7 @@ void main() {
     });
 
     test('save menolak konfirmasi yang berbeda', () async {
+      viewModel.otpController.text = '123456';
       viewModel.passwordController.text = 'jeruk12345';
       viewModel.confirmationController.text = 'jeruk54321';
 
@@ -269,13 +287,15 @@ void main() {
       expect(repository.lastNewPassword, isNull);
     });
 
-    test('save menyimpan kata sandi baru lalu mengakhiri sesi', () async {
+    test('save memverifikasi OTP, menyimpan kata sandi baru, lalu mengakhiri sesi', () async {
+      viewModel.otpController.text = '654321';
       viewModel.passwordController.text = 'jeruk12345';
       viewModel.confirmationController.text = 'jeruk12345';
 
       expect(await viewModel.save(), isTrue);
 
       expect(repository.lastResetPasswordEmail, 'budi@example.com');
+      expect(repository.lastResetOtp, '654321');
       expect(repository.lastNewPassword, 'jeruk12345');
       expect(repository.didSignOut, isTrue);
       expect(viewModel.isSaving, isFalse);
@@ -284,6 +304,7 @@ void main() {
 
     test('save memberi pesan bila penyimpanan gagal', () async {
       repository.resetPasswordResult = false;
+      viewModel.otpController.text = '123456';
       viewModel.passwordController.text = 'jeruk12345';
       viewModel.confirmationController.text = 'jeruk12345';
 

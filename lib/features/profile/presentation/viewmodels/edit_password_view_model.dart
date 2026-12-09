@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_agrowisatajeruk/core/network/api_client.dart';
 
 import '../../domain/usecases/get_profile.dart';
 import '../../domain/usecases/request_password_reset.dart';
 
-/// State dan logic halaman Edit Kata Sandi (reset lewat email).
+/// State dan logic halaman Edit Kata Sandi (reset lewat kode OTP email).
 class EditPasswordViewModel extends ChangeNotifier {
   EditPasswordViewModel(this._getProfile, this._requestPasswordReset);
 
@@ -28,6 +29,8 @@ class EditPasswordViewModel extends ChangeNotifier {
     try {
       final profile = await _getProfile();
       _email = profile.email;
+    } on ApiException catch (error) {
+      _errorMessage = error.message;
     } catch (_) {
       _errorMessage = 'Gagal memuat email akun.';
     } finally {
@@ -36,7 +39,7 @@ class EditPasswordViewModel extends ChangeNotifier {
     }
   }
 
-  /// Mensimulasikan pengiriman tautan reset. `true` bila berhasil.
+  /// Mengirim kode OTP reset kata sandi ke email terdaftar. `true` bila berhasil.
   Future<bool> sendResetLink() async {
     if (_isSending || _email.isEmpty) return false;
 
@@ -47,11 +50,15 @@ class EditPasswordViewModel extends ChangeNotifier {
     try {
       final success = await _requestPasswordReset(_email);
       if (!success) {
-        _errorMessage = 'Gagal mengirim tautan reset. Periksa email Anda.';
+        _errorMessage = 'Gagal mengirim kode OTP. Periksa email Anda.';
       }
       return success;
+    } on ApiException catch (error) {
+      _errorMessage = error.message;
+      return false;
     } catch (_) {
-      _errorMessage = 'Gagal mengirim tautan reset. Coba lagi.';
+      _errorMessage =
+          'Tidak dapat terhubung ke server. Periksa jaringan lalu coba lagi.';
       return false;
     } finally {
       _isSending = false;

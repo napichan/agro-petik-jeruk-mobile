@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_colors.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_sizes.dart';
@@ -52,28 +51,82 @@ class _BerandaPageState extends State<BerandaPage> {
       // Custom Bottom Navigation Bar dengan tombol Citrus Scan di tengah.
       bottomNavigationBar: const AppBottomNav(activeIndex: 0),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSizes.screenHorizontal,
-            AppSizes.screenTop,
-            AppSizes.screenHorizontal,
-            AppSizes.scrollBottomPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 20),
-              _buildHeroBanner(),
-              const SizedBox(height: 24),
-              _buildJelajahiMenu(),
-              const SizedBox(height: 24),
-              _buildAktivitasPopuler(),
-              const SizedBox(height: AppSizes.sectionGap),
-              _buildInformasiPenting(),
-            ],
+        child: RefreshIndicator(
+          onRefresh: _viewModel.load,
+          color: kPrimaryOrange,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.screenHorizontal,
+              AppSizes.screenTop,
+              AppSizes.screenHorizontal,
+              AppSizes.scrollBottomPadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                if (_viewModel.content?.isOffline == true) ...[
+                  const SizedBox(height: 12),
+                  _buildOfflineBanner(),
+                ],
+                const SizedBox(height: 20),
+                _buildHeroBanner(),
+                const SizedBox(height: 24),
+                _buildJelajahiMenu(),
+                const SizedBox(height: 24),
+                _buildAktivitasPopuler(),
+                const SizedBox(height: AppSizes.sectionGap),
+                _buildInformasiPenting(),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  // --- BANNER OFFLINE + TOMBOL MUAT ULANG ---
+  Widget _buildOfflineBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kPrimaryOrange.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.wifi_off_rounded, size: 18, color: kPrimaryOrange),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Tidak ada koneksi internet. Harga terbaru belum dimuat.',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                color: kTextPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: _viewModel.isLoading ? null : _viewModel.load,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              'Muat Ulang',
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: kPrimaryOrange,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -155,7 +208,7 @@ class _BerandaPageState extends State<BerandaPage> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Halo ${_viewModel.content?.userFirstName ?? 'Budi'}',
+          'Halo ${_viewModel.content?.userFirstName.isNotEmpty == true ? _viewModel.content!.userFirstName : 'Sobat Jeruk'}',
           style: AppTextStyles.greeting,
         ),
         const SizedBox(height: 2),
@@ -443,13 +496,7 @@ class _BerandaPageState extends State<BerandaPage> {
   /// Kartu aktivitas: gambar kebun dengan chip Populer + label,
   /// lalu judul, deskripsi, dan baris harga + tombol Pesan.
   Widget _aktivitasCard(PopularActivity item) {
-    // Petik Jeruk Langsung → halaman Petik Jeruk,
-    // Edukasi Wisata → halaman daftar edukasi.
-    final route = switch (item.nama) {
-      'Petik Jeruk Langsung' => '/petik-jeruk',
-      'Edukasi Wisata' => '/edukasi',
-      _ => null,
-    };
+    final route = item.detailRoute;
     return GestureDetector(
       onTap: route == null ? null : () => Navigator.pushNamed(context, route),
       child: _aktivitasCardBody(item),
@@ -531,7 +578,7 @@ class _BerandaPageState extends State<BerandaPage> {
                         ),
                         children: [
                           TextSpan(
-                            text: ' /orang',
+                            text: ' ${item.unitLabel}',
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w400,
@@ -544,7 +591,11 @@ class _BerandaPageState extends State<BerandaPage> {
                     // Tombol Pesan.
                     InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => Navigator.pushNamed(context, '/pesan-tiket'),
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/pesan-tiket',
+                        arguments: item.packageId,
+                      ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,

@@ -39,7 +39,7 @@ class UserProfile {
     this.birthDate,
     this.memberSince,
     this.photoBytes,
-    this.passwordUpdatedLabel = 'Terakhir diubah 3 bulan lalu',
+    this.passwordUpdatedLabel = 'Verifikasi kode OTP via email terdaftar',
   });
 
   final String fullName;

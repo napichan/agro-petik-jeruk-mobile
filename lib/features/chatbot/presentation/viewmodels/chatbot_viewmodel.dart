@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/quick_reply.dart';
 import '../../domain/usecases/get_quick_replies.dart';
@@ -42,8 +43,7 @@ class ChatbotViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   String get text => textController.text;
-  bool get canSend =>
-      text.trim().isNotEmpty && !_isTyping && !_isLoading;
+  bool get canSend => text.trim().isNotEmpty && !_isTyping && !_isLoading;
 
   /// Contoh: "Hari ini, 09.40 WIB".
   String get dateLabel {
@@ -96,14 +96,17 @@ class ChatbotViewModel extends ChangeNotifier {
         welcome: _quickReplySet.welcome,
         input: reply.quickReplies,
       );
-    } catch (_) {
+    } catch (error) {
+      final message = error is ApiException
+          ? error.message
+          : 'Maaf, terjadi kendala saat memproses pesanmu. Coba lagi ya.';
       _errorMessage = 'Koneksi ke asisten terputus. Coba kirim lagi.';
       _messages.add(
         ChatMessage(
           id: 'error-${_sequence++}',
           sender: ChatSender.bot,
           type: ChatMessageType.text,
-          text: 'Maaf, terjadi kendala saat memproses pesanmu. Coba lagi ya.',
+          text: message,
           sentAt: DateTime.now(),
         ),
       );

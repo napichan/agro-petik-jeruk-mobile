@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_profile.dart';
 import '../../domain/usecases/sign_out.dart';
@@ -27,8 +28,10 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       _profile = await _getProfile();
-    } catch (_) {
-      _errorMessage = 'Gagal memuat profil.';
+    } catch (error) {
+      _errorMessage = error is ApiException
+          ? error.message
+          : 'Gagal memuat profil.';
     } finally {
       _isLoading = false;
       notifyListeners();

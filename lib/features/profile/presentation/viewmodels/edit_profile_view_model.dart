@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../domain/entities/profile_update.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_profile.dart';
@@ -150,8 +151,10 @@ class EditProfileViewModel extends ChangeNotifier {
         ),
       );
       return true;
-    } catch (_) {
-      _errorMessage = 'Gagal menyimpan perubahan. Coba lagi.';
+    } catch (error) {
+      _errorMessage = error is ApiException
+          ? error.message
+          : 'Gagal menyimpan perubahan. Coba lagi.';
       return false;
     } finally {
       _isSaving = false;

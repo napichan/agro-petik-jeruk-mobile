@@ -3,7 +3,13 @@ import '../../domain/entities/app_notification.dart';
 abstract class NotificationDataSource {
   Future<List<AppNotification>> getNotifications();
 
+  Future<void> markAsRead(String id);
+
   Future<void> markAllAsRead();
+
+  Future<void> deleteNotification(String id);
+
+  Future<void> deleteAll();
 }
 
 /// Sumber data dummy notifikasi (in-memory).
@@ -50,9 +56,27 @@ class NotificationLocalDataSource implements NotificationDataSource {
       List.unmodifiable(_notifications);
 
   @override
+  Future<void> markAsRead(String id) async {
+    final index = _notifications.indexWhere((n) => n.id == id);
+    if (index >= 0) {
+      _notifications[index] = _notifications[index].copyWith(isRead: true);
+    }
+  }
+
+  @override
   Future<void> markAllAsRead() async {
     for (var i = 0; i < _notifications.length; i++) {
       _notifications[i] = _notifications[i].copyWith(isRead: true);
     }
+  }
+
+  @override
+  Future<void> deleteNotification(String id) async {
+    _notifications.removeWhere((n) => n.id == id);
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    _notifications.clear();
   }
 }

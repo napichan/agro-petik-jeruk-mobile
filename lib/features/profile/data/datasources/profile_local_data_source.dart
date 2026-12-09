@@ -11,7 +11,11 @@ abstract class ProfileDataSource {
 
   Future<bool> requestPasswordReset(String email);
 
-  Future<bool> resetPassword(String email, String newPassword);
+  Future<bool> resetPassword(
+    String email,
+    String newPassword, {
+    String otp = '',
+  });
 
   Future<HelpCenter> getHelpCenter();
 
@@ -27,6 +31,8 @@ class ProfileLocalDataSource implements ProfileDataSource {
   ProfileLocalDataSource(this._authService);
 
   final AuthService _authService;
+
+  AuthService get authService => _authService;
 
   UserProfile? _profile;
 
@@ -74,18 +80,23 @@ class ProfileLocalDataSource implements ProfileDataSource {
   }
 
   @override
-  Future<bool> resetPassword(String email, String newPassword) async {
+  Future<bool> resetPassword(
+    String email,
+    String newPassword, {
+    String otp = '',
+  }) async {
     await Future<void>.delayed(_resetDelay);
 
     final validEmail = RegExp(
       r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
     ).hasMatch(email.trim());
+    final validOtp = RegExp(r'^\d{6}$').hasMatch(otp.trim());
     final validPassword =
         newPassword.length >= 8 &&
         RegExp(r'[A-Za-z]').hasMatch(newPassword) &&
         RegExp(r'[0-9]').hasMatch(newPassword);
 
-    if (!validEmail || !validPassword) return false;
+    if (!validEmail || !validOtp || !validPassword) return false;
 
     // Kata sandi baru tersimpan pada simulasi ini: perbarui keterangan
     // "terakhir diubah" agar halaman Edit Profil menampilkan data terkini.

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_agrowisatajeruk/core/di/dependencies.dart';
+import 'package:flutter_agrowisatajeruk/features/auth/data/datasources/auth_service.dart';
+import 'package:flutter_agrowisatajeruk/features/profile/data/datasources/profile_local_data_source.dart';
+import 'package:flutter_agrowisatajeruk/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:flutter_agrowisatajeruk/features/profile/presentation/pages/edit_password_page.dart';
 import 'package:flutter_agrowisatajeruk/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:flutter_agrowisatajeruk/features/profile/presentation/pages/help_center_page.dart';
@@ -42,6 +46,11 @@ Future<void> _settleNavigation(WidgetTester tester) async {
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+
+    // Pengujian UI memakai data lokal, bukan backend.
+    AppDependencies.instance.overrideProfileRepositoryForTest(
+      ProfileRepositoryImpl(ProfileLocalDataSource(AuthService.instance)),
+    );
   });
 
   testWidgets('navigasi Profile -> Edit Profil -> Ubah Kata Sandi -> '
@@ -66,27 +75,28 @@ void main() {
     expect(find.byType(EditPasswordPage), findsOneWidget);
     expect(find.text('Reset Kata Sandi'), findsOneWidget);
 
-    // Kirim tautan reset (delay 1200 ms) -> halaman konfirmasi.
-    await tester.tap(find.text('Kirim Tautan Reset'));
+    // Kirim kode OTP reset (delay 1200 ms) -> halaman konfirmasi.
+    await tester.tap(find.text('Kirim Kode OTP'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ResetPasswordSuccessPage), findsOneWidget);
-    expect(find.text('Link Reset Kata Sandi Terkirim'), findsOneWidget);
+    expect(find.text('Kode OTP Reset Terkirim'), findsOneWidget);
 
-    // Halaman konfirmasi -> Buat Kata Sandi Baru.
-    await tester.tap(find.text('Buat Kata Sandi Baru'));
+    // Halaman konfirmasi -> Masukkan OTP & Buat Kata Sandi Baru.
+    await tester.tap(find.text('Masukkan OTP & Sandi Baru'));
     await _settleNavigation(tester);
     expect(find.byType(NewPasswordPage), findsOneWidget);
     expect(find.text('Buat Kata Sandi Baru'), findsOneWidget);
     expect(
-      find.textContaining('Masukkan kata sandi untuk akun'),
+      find.textContaining('Masukkan kode OTP 6 digit dan kata sandi baru'),
       findsOneWidget,
     );
 
-    // Isi kata sandi baru lalu simpan (delay 1200 ms).
-    await tester.enterText(find.byType(TextFormField).at(0), 'jeruk12345');
+    // Isi kode OTP + kata sandi baru lalu simpan (delay 1200 ms).
+    await tester.enterText(find.byType(TextFormField).at(0), '123456');
     await tester.enterText(find.byType(TextFormField).at(1), 'jeruk12345');
+    await tester.enterText(find.byType(TextFormField).at(2), 'jeruk12345');
     await tester.pump();
     await tester.ensureVisible(find.text('Simpan Kata Sandi'));
     await tester.pump();
@@ -112,7 +122,7 @@ void main() {
     await tester.tap(find.text('Ubah Kata Sandi'));
     await _settleNavigation(tester);
 
-    await tester.tap(find.text('Kirim Tautan Reset'));
+    await tester.tap(find.text('Kirim Kode OTP'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump(const Duration(milliseconds: 400));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_agrowisatajeruk/core/di/dependencies.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,8 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../viewmodels/new_password_view_model.dart';
 import '../widgets/profile_app_bar.dart';
 
-/// Halaman "Buat Kata Sandi Baru" — langkah terakhir setelah tautan reset
-/// kata sandi dibuka dari email.
+/// Halaman "Buat Kata Sandi Baru" — memverifikasi kode OTP 6 digit dari email
+/// dan menyimpan kata sandi baru pengguna.
 ///
 /// Email tujuan dikirim lewat `arguments` rute `/buat-kata-sandi-baru`.
 class NewPasswordPage extends StatefulWidget {
@@ -26,7 +27,8 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
   @override
   void initState() {
     super.initState();
-    _viewModel = AppDependencies.instance.createNewPasswordViewModel();
+    _viewModel = AppDependencies.instance.createNewPasswordViewModel()
+      ..startCooldown(60);
   }
 
   @override
@@ -52,7 +54,10 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     if (!mounted) return;
 
     if (!success) {
-      _showMessage(_viewModel.errorMessage ?? 'Gagal menyimpan kata sandi.');
+      _showMessage(
+        _viewModel.errorMessage ?? 'Gagal menyimpan kata sandi.',
+        isError: true,
+      );
       return;
     }
 
@@ -60,17 +65,34 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
-  void _contactHelp() {
-    _showMessage('Pusat Bantuan segera hadir');
+  Future<void> _resendOtp() async {
+    FocusScope.of(context).unfocus();
+    final success = await _viewModel.resendOtp();
+    if (!mounted) return;
+
+    if (!success) {
+      _showMessage(
+        _viewModel.errorMessage ?? 'Gagal mengirim ulang kode OTP.',
+        isError: true,
+      );
+      return;
+    }
+
+    _showMessage('Kode OTP baru telah dikirim ke ${_viewModel.email}.');
   }
 
-  void _showMessage(String message) {
+  void _contactHelp() {
+    Navigator.pushNamed(context, '/pusat-bantuan');
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
+          backgroundColor: isError ? Colors.red.shade600 : kPrimaryGreen,
         ),
       );
   }
@@ -125,7 +147,9 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
               height: 1.65,
             ),
             children: [
-              const TextSpan(text: 'Masukkan kata sandi untuk akun '),
+              const TextSpan(
+                text: 'Masukkan kode OTP 6 digit dan kata sandi baru untuk akun ',
+              ),
               TextSpan(
                 text: _viewModel.email,
                 style: GoogleFonts.inter(
@@ -137,7 +161,56 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _fieldLabel('Kode OTP (6 Digit)'),
+            TextButton(
+              onPressed: (_viewModel.isSaving ||
+                      _viewModel.isResending ||
+                      _viewModel.resendCooldown > 0)
+                  ? null
+                  : _resendOtp,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: kPrimaryGreen,
+              ),
+              child: Text(
+                _viewModel.isResending
+                    ? 'Mengirim...'
+                    : _viewModel.resendCooldown > 0
+                        ? 'Kirim ulang (${_viewModel.resendCooldown}s)'
+                        : 'Kirim Ulang OTP',
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _viewModel.otpController,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          validator: NewPasswordViewModel.validateOtp,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          textInputAction: TextInputAction.next,
+          style: _inputStyle.copyWith(
+            letterSpacing: 3,
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: _inputDecoration(
+            hint: 'Masukkan 6 digit kode OTP',
+            prefixIcon: Icons.pin_outlined,
+          ).copyWith(counterText: ''),
+        ),
+        const SizedBox(height: 20),
         _fieldLabel('Kata Sandi Baru'),
         const SizedBox(height: 8),
         TextFormField(
@@ -288,12 +361,21 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     );
   }
 
-  InputDecoration _inputDecoration({String? hint, Widget? suffixIcon}) {
+  InputDecoration _inputDecoration({
+    String? hint,
+    Widget? suffixIcon,
+    IconData prefixIcon = Icons.lock_outline_rounded,
+  }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.inter(fontSize: 12, color: kTextMuted),
-      prefixIcon: const Icon(
-        Icons.lock_outline_rounded,
+      hintStyle: GoogleFonts.inter(
+        fontSize: 12,
+        color: kTextMuted,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w400,
+      ),
+      prefixIcon: Icon(
+        prefixIcon,
         size: 18,
         color: kTextMuted,
       ),

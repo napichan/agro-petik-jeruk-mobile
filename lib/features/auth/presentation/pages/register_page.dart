@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/network/api_client.dart';
+import '../../data/datasources/auth_service.dart';
+import '../widgets/google_sign_in_button.dart';
+import '../widgets/terms_agreement_checkbox.dart';
 import 'login_page.dart';
-import 'verifikasi_page.dart';
+import 'otp_verification_page.dart';
 
 const Color _kOrange = Color(0xFFF97316);
 const Color _kInk = Color(0xFF111827);
@@ -25,8 +31,17 @@ class _RegisterPageState extends State<RegisterPage> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  bool _isAgreed = false;
+  bool _showTermsError = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _memproses = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(AuthService.instance.warmUpGoogleSignIn());
+  }
 
   @override
   void dispose() {
@@ -36,6 +51,78 @@ class _RegisterPageState extends State<RegisterPage> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  bool _ensureTermsAgreed() {
+    if (_isAgreed) return true;
+
+    setState(() => _showTermsError = true);
+    _showSnackBar('Centang persetujuan Syarat & Ketentuan terlebih dahulu');
+    return false;
+  }
+
+  Future<void> _onDaftar() async {
+    if (_memproses) return;
+
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) return;
+
+    if (!_ensureTermsAgreed()) return;
+
+    setState(() => _memproses = true);
+
+    try {
+      final result = await AuthService.instance.register(
+        fullName: _namaController.text,
+        email: _emailController.text,
+        phone: _phoneController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      if (result is RegisterFailure) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(result.message),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        return;
+      }
+
+      if (result is RegisterOtpSent) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => OtpVerificationPage(
+              email: result.email,
+              initialCooldownSeconds: result.resendCooldown,
+              expiresInSeconds: result.expiresIn,
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (result is RegisterSuccess) {
+        Navigator.of(context).pushNamedAndRemoveUntil('/beranda', (route) => false);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Terjadi kesalahan saat mendaftar. Coba lagi.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _memproses = false);
+    }
   }
 
   // Navigasi ke halaman login
@@ -48,6 +135,84 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  Future<void> _handleGoogleResult(RegisterResult result) async {
+    if (!mounted) return;
+
+    if (result is RegisterOtpSent) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OtpVerificationPage(
+            email: result.email,
+            initialCooldownSeconds: result.resendCooldown,
+            expiresInSeconds: result.expiresIn,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (result is RegisterFailure) {
+      _showSnackBar(result.message);
+      return;
+    }
+
+    Navigator.of(context).pushNamedAndRemoveUntil('/beranda', (route) => false);
+  }
+
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _onGoogleRegister() async {
+    if (_memproses || !_ensureTermsAgreed()) return;
+
+    setState(() => _memproses = true);
+
+    try {
+      final result = await AuthService.instance.signInWithGoogle();
+      if (!mounted || result == null) return;
+      await _handleGoogleResult(result);
+    } on ApiException catch (error) {
+      _showSnackBar(error.message);
+    } catch (_) {
+      _showSnackBar('Terjadi kesalahan saat daftar dengan Google.');
+    } finally {
+      if (mounted) setState(() => _memproses = false);
+    }
+  }
+
+  Future<void> _onWebGoogleIdToken(String? idToken) async {
+    if (_memproses || !_ensureTermsAgreed()) return;
+    if (idToken == null || idToken.isEmpty) {
+      _showSnackBar('Token autentikasi Google tidak tersedia.');
+      return;
+    }
+
+    setState(() => _memproses = true);
+
+    try {
+      final result = await AuthService.instance.submitGoogleTokens(
+        idToken: idToken,
+      );
+      await _handleGoogleResult(result);
+    } on ApiException catch (error) {
+      _showSnackBar(error.message);
+    } catch (_) {
+      _showSnackBar('Terjadi kesalahan saat daftar dengan Google.');
+    } finally {
+      if (mounted) setState(() => _memproses = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -57,7 +222,7 @@ class _RegisterPageState extends State<RegisterPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _kInk),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
       body: SafeArea(
@@ -68,6 +233,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
           child: Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -102,8 +268,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Nama lengkap wajib diisi';
                     }
-                    if (value.trim().length < 2) {
-                      return 'Nama minimal 2 karakter';
+                    if (value.trim().length < 3) {
+                      return 'Nama minimal 3 karakter';
                     }
                     return null;
                   },
@@ -225,27 +391,57 @@ class _RegisterPageState extends State<RegisterPage> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
+
+                // Pembatas / Divider
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'atau daftar lebih cepat',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: _kMuted,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade300)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Daftar dengan Google
+                GoogleSignInButton(
+                  label: 'Daftar dengan Google',
+                  isSignUp: true,
+                  disabled: _memproses,
+                  onBlockedTap: _isAgreed ? null : _ensureTermsAgreed,
+                  onPressed: _onGoogleRegister,
+                  onWebIdToken: _onWebGoogleIdToken,
+                  onWebError: _showSnackBar,
+                ),
+                const SizedBox(height: 20),
+
+                // Checkbox Persetujuan Syarat & Ketentuan
+                TermsAgreementCheckbox(
+                  value: _isAgreed,
+                  showError: _showTermsError,
+                  onChanged: (val) {
+                    setState(() {
+                      _isAgreed = val;
+                      if (val) _showTermsError = false;
+                    });
+                  },
+                ),
+                const SizedBox(height: 20),
 
                 // Tombol Daftar
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () {
-                      final isValid =
-                          _formKey.currentState?.validate() ?? false;
-
-                      if (!isValid) {
-                        return;
-                      }
-
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const VerifikasiPage(),
-                        ),
-                      );
-                    },
+                    onPressed: _memproses ? null : _onDaftar,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _kOrange,
                       shape: RoundedRectangleBorder(
@@ -253,14 +449,23 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       elevation: 0,
                     ),
-                    child: Text(
-                      'Daftar',
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
+                    child: _memproses
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            'Daftar',
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(height: 24),

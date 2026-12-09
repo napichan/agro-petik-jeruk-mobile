@@ -122,7 +122,7 @@ class _ResetPasswordSuccessPageState extends State<ResetPasswordSuccessPage> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Link Reset Kata Sandi Terkirim',
+            'Kode OTP Reset Terkirim',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 17,
@@ -133,8 +133,9 @@ class _ResetPasswordSuccessPageState extends State<ResetPasswordSuccessPage> {
           ),
           const SizedBox(height: 10),
           Text(
-            'Tautan untuk mengatur ulang kata sandi telah kami kirim ke alamat '
-            'email berikut. Silakan periksa kotak masuk Anda.',
+            'Kode verifikasi OTP 6 digit telah kami kirim ke alamat email '
+            'berikut. Periksa kotak masuk atau folder Spam Anda, lalu '
+            'lanjutkan memasukkan kode OTP.',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 12,
@@ -190,7 +191,7 @@ class _ResetPasswordSuccessPageState extends State<ResetPasswordSuccessPage> {
                 ),
               ),
               child: Text(
-                'Buat Kata Sandi Baru',
+                'Masukkan OTP & Sandi Baru',
                 style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,

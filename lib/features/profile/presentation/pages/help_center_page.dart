@@ -1,9 +1,12 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_agrowisatajeruk/core/di/dependencies.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_colors.dart';
 import 'package:flutter_agrowisatajeruk/core/theme/app_sizes.dart';
+import 'package:flutter_agrowisatajeruk/features/profile/domain/entities/faq_item.dart';
 import 'package:flutter_agrowisatajeruk/features/profile/domain/entities/help_center.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -24,7 +27,8 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
   @override
   void initState() {
     super.initState();
-    _viewModel = AppDependencies.instance.createHelpCenterViewModel()..load();
+    _viewModel = AppDependencies.instance.createHelpCenterViewModel()
+      ..load();
   }
 
   @override
@@ -33,12 +37,21 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
     super.dispose();
   }
 
-  // ── Aksi ─────────────────────────────────────────────────────────────────
+  // ── Aksi ────────────────────────────────────────────────────────────────
 
-  Future<void> _copyNumber(HelpContact contact) async {
-    await Clipboard.setData(ClipboardData(text: contact.number));
+  void _copyNumber(BuildContext sheetContext, HelpContact contact) {
+    // Salin tanpa menunggu channel platform agar sheet tetap responsif
+    // walau clipboard tidak tersedia.
+    unawaited(
+      Clipboard.setData(
+        ClipboardData(text: contact.number),
+      ).catchError((Object _) {}),
+    );
+
+    Navigator.pop(sheetContext);
+
     if (!mounted) return;
-    Navigator.pop(context);
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -81,7 +94,12 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    _contactIcon(contact.channel, accent, background, size: 40),
+                    _contactIcon(
+                      contact.channel,
+                      accent,
+                      background,
+                      size: 40,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -165,7 +183,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () => _copyNumber(contact),
+                        onPressed: () => _copyNumber(sheetContext, contact),
                         icon: const Icon(Icons.copy_rounded, size: 16),
                         label: Text(
                           'Salin Nomor',
@@ -195,7 +213,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
     );
   }
 
-  // ── Build ────────────────────────────────────────────────────────────────
+  // ── Build ───────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -218,20 +236,143 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
       return Center(
         child: _viewModel.errorMessage != null
             ? _buildErrorState()
-            : const CircularProgressIndicator(color: kPrimaryGreen),
+            : const CircularProgressIndicator(
+                color: kPrimaryGreen,
+              ),
       );
     }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppSizes.screenHorizontal,
-        4,
+        12,
         AppSizes.screenHorizontal,
         AppSizes.scrollBottomPadding,
       ),
-      child: _buildContactCards(helpCenter.contacts),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildContactCards(helpCenter.contacts),
+          const SizedBox(height: 28),
+          _buildFaqSection(helpCenter),
+        ],
+      ),
     );
   }
+
+  // ── FAQ ──────────────────────────────────────────────────────────────────
+
+  Widget _buildFaqSection(HelpCenter helpCenter) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pertanyaan yang Sering Diajukan',
+          style: GoogleFonts.inter(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: kTextPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Temukan jawaban dari pertanyaan seputar kunjungan dan layanan kami.',
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            height: 1.5,
+            color: kTextSecondary,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        for (final entry in helpCenter.faqsByCategory.entries) ...[
+          Text(
+            entry.key,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: kPrimaryGreen,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          for (final faq in entry.value) ...[
+            _buildFaqItem(faq),
+            const SizedBox(height: 10),
+          ],
+
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFaqItem(FaqItem faq) {
+    final expanded = _viewModel.isExpanded(faq.id);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: kSurfaceColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kBorderColor),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => _viewModel.toggleFaq(faq.id),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 15,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      faq.question,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: kTextPrimary,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(
+                    expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: kPrimaryGreen,
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 15),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  faq.answer,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    height: 1.7,
+                    color: kTextSecondary,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Error State ─────────────────────────────────────────────────────────
 
   Widget _buildErrorState() {
     return Padding(
@@ -242,7 +383,10 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
           Text(
             _viewModel.errorMessage!,
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 13, color: kTextSecondary),
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              color: kTextSecondary,
+            ),
           ),
           const SizedBox(height: 12),
           TextButton(
@@ -254,7 +398,7 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
     );
   }
 
-  // ── Kontak ───────────────────────────────────────────────────────────────
+  // ── Kontak ──────────────────────────────────────────────────────────────
 
   Widget _buildContactCards(List<HelpContact> contacts) {
     return IntrinsicHeight(
@@ -263,7 +407,9 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
         children: [
           for (var i = 0; i < contacts.length; i++) ...[
             if (i > 0) const SizedBox(width: 12),
-            Expanded(child: _buildContactCard(contacts[i])),
+            Expanded(
+              child: _buildContactCard(contacts[i]),
+            ),
           ],
         ],
       ),
@@ -358,10 +504,15 @@ class _HelpCenterPageState extends State<HelpCenterPage> {
     );
   }
 
-  Color _accentFor(HelpChannel channel) => channel == HelpChannel.whatsapp
-      ? kPrimaryGreen
-      : kPrimaryOrangeDark;
+  Color _accentFor(HelpChannel channel) {
+    return channel == HelpChannel.whatsapp
+        ? kPrimaryGreen
+        : kPrimaryOrangeDark;
+  }
 
-  Color _backgroundFor(HelpChannel channel) =>
-      channel == HelpChannel.whatsapp ? kLightGreen : kLightOrange;
+  Color _backgroundFor(HelpChannel channel) {
+    return channel == HelpChannel.whatsapp
+        ? kLightGreen
+        : kLightOrange;
+  }
 }
